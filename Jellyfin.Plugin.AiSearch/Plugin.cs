@@ -29,6 +29,9 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// </summary>
     public static Plugin? Instance { get; private set; }
 
+    internal static string ClientVersion { get; } =
+        typeof(Plugin).Assembly.GetName().Version?.ToString() ?? "0";
+
     /// <inheritdoc />
     public override string Name => "AI Search";
 

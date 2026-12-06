@@ -259,7 +259,8 @@
     '.ais-fab .ais-ic{width:22px;height:22px}' +
     '.dashboardDocument .ais-fab {display: none;}' +
 
-    '.ais-overlay{position:fixed;inset:0;z-index:1001;background:rgba(0,0,0,.58);overscroll-behavior:contain;' +
+    // Jellyfin Media Player 1.12.0's Qt WebEngine does not support inset.
+    '.ais-overlay{position:fixed;top:0;right:0;bottom:0;left:0;z-index:1001;background:rgba(0,0,0,.58);overscroll-behavior:contain;' +
       'display:flex;align-items:flex-start;justify-content:center;padding:9vh 16px 24px}' +
 
     '.ais-panel{--acc:' + ACCENT + ';width:100%;max-width:580px;max-height:82vh;display:flex;flex-direction:column;position:relative;' +

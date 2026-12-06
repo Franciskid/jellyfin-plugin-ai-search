@@ -150,9 +150,6 @@ public class AiSearchController : ControllerBase
     private static bool IsRemoteRetrieval =>
         string.Equals(Config.RetrievalMode, "remote", StringComparison.OrdinalIgnoreCase);
 
-    private static string ClientVersion =>
-        typeof(Plugin).Assembly.GetName().Version?.ToString() ?? "0";
-
     // Configured needs a chat endpoint (unless the model is disabled) plus, for
     // remote retrieval, a search endpoint. Local retrieval always has the catalog
     // fallback, so it needs nothing beyond the above.
@@ -166,8 +163,7 @@ public class AiSearchController : ControllerBase
     [AllowAnonymous]
     public ActionResult ClientScript()
     {
-        // The injected <script> tag is unversioned, so tell browsers to revalidate;
-        // otherwise a stale cached copy survives plugin updates.
+        // Revalidate for clients with a manually inserted or older script tag.
         Response.Headers["Cache-Control"] = "no-cache, must-revalidate";
         var stream = GetType().Assembly
             .GetManifestResourceStream("Jellyfin.Plugin.AiSearch.Web.ai-search.js");
@@ -765,7 +761,7 @@ public class AiSearchController : ControllerBase
             includeWatched,
             excludeItemIds = exclude.Select(g => g.ToString("N")).ToArray(),
             user = new { id = userId.ToString("N"), name = userName },
-            client = new { name = "jellyfin-ai-search", version = ClientVersion }
+            client = new { name = "jellyfin-ai-search", version = Plugin.ClientVersion }
         };
 
         var response = await _remoteSearchClient
