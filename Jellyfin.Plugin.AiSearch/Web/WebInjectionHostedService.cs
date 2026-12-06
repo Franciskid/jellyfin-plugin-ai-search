@@ -17,9 +17,6 @@ namespace Jellyfin.Plugin.AiSearch.Web;
 /// </summary>
 public class WebInjectionHostedService : IHostedService
 {
-    private const string Begin = "<!-- AiSearch:begin -->";
-    private const string End = "<!-- AiSearch:end -->";
-
     private readonly IServerApplicationPaths _paths;
     private readonly ILogger<WebInjectionHostedService> _logger;
 
@@ -83,18 +80,15 @@ public class WebInjectionHostedService : IHostedService
         }
 
         var html = File.ReadAllText(path);
-        if (html.Contains(Begin, StringComparison.Ordinal))
+        var updated = IndexHtmlScriptMiddleware.EnsureScriptTag(html);
+        if (string.Equals(updated, html, StringComparison.Ordinal))
         {
             return;
         }
 
         TryBackup(path, path + ".aisearch.bak");
 
-        var snippet = "\n" + Begin + "\n<script src=\"../AiSearch/ClientScript\" defer></script>\n" + End + "\n";
-        var idx = html.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
-        html = idx >= 0 ? html.Insert(idx, snippet) : html + snippet;
-
-        File.WriteAllText(path, html);
+        File.WriteAllText(path, updated);
         _logger.LogInformation("AiSearch: injected client script into {Path}.", path);
     }
 
@@ -125,11 +119,11 @@ public class WebInjectionHostedService : IHostedService
         }
 
         var html = File.ReadAllText(path);
-        var start = html.IndexOf(Begin, StringComparison.Ordinal);
-        var end = html.IndexOf(End, StringComparison.Ordinal);
+        var start = html.IndexOf(IndexHtmlScriptMiddleware.BeginMarker, StringComparison.Ordinal);
+        var end = html.IndexOf(IndexHtmlScriptMiddleware.EndMarker, StringComparison.Ordinal);
         if (start >= 0 && end > start)
         {
-            html = html.Remove(start, (end - start) + End.Length);
+            html = html.Remove(start, (end - start) + IndexHtmlScriptMiddleware.EndMarker.Length);
             File.WriteAllText(path, html);
         }
     }

@@ -21,9 +21,10 @@ namespace Jellyfin.Plugin.AiSearch.Web;
 public sealed class IndexHtmlScriptMiddleware
 {
     private const string ScriptMarker = "AiSearch/ClientScript";
-    private const string Snippet = "\n<!-- AiSearch:begin -->\n<script src=\"../AiSearch/ClientScript\" defer></script>\n<!-- AiSearch:end -->\n";
-    private const string BeginMarker = "<!-- AiSearch:begin -->";
-    private const string EndMarker = "<!-- AiSearch:end -->";
+    internal const string BeginMarker = "<!-- AiSearch:begin -->";
+    internal const string EndMarker = "<!-- AiSearch:end -->";
+    private static readonly string ScriptBlock =
+        $"{BeginMarker}\n<script src=\"../{ScriptMarker}?v={Plugin.ClientVersion}\" defer></script>\n{EndMarker}";
 
     // Matches a bare <script ...AiSearch/ClientScript...></script> tag that was
     // not wrapped in the begin/end markers above (hand-added, or an older
@@ -108,6 +109,29 @@ public sealed class IndexHtmlScriptMiddleware
     internal static bool ScriptWanted(Configuration.PluginConfiguration config) =>
         !config.NativeSearchOnly || (config.SemanticSearchEnabled && config.ShowAiSearchRow);
 
+    internal static string EnsureScriptTag(string html)
+    {
+        var start = html.IndexOf(BeginMarker, StringComparison.Ordinal);
+        if (start >= 0)
+        {
+            var end = html.IndexOf(EndMarker, start + BeginMarker.Length, StringComparison.Ordinal);
+            if (end >= 0)
+            {
+                return string.Concat(html.AsSpan(0, start), ScriptBlock, html.AsSpan(end + EndMarker.Length));
+            }
+        }
+
+        // Keep script tags that users have added themselves.
+        if (html.Contains(ScriptMarker, StringComparison.OrdinalIgnoreCase))
+        {
+            return html;
+        }
+
+        var snippet = $"\n{ScriptBlock}\n";
+        var bodyIndex = html.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
+        return bodyIndex >= 0 ? html.Insert(bodyIndex, snippet) : html + snippet;
+    }
+
     private static bool IsIndexHtmlRequest(string? path)
     {
         return !string.IsNullOrEmpty(path)
@@ -120,16 +144,13 @@ public sealed class IndexHtmlScriptMiddleware
         try
         {
             var html = Encoding.UTF8.GetString(original);
-            if (html.Contains(ScriptMarker, StringComparison.OrdinalIgnoreCase))
+            var updatedHtml = EnsureScriptTag(html);
+            if (string.Equals(updatedHtml, html, StringComparison.Ordinal))
             {
-                // Already tagged, whether by this middleware, an older on-disk
-                // injection, or by hand. Leave it alone.
                 return original;
             }
 
-            var bodyIndex = html.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
-            html = bodyIndex >= 0 ? html.Insert(bodyIndex, Snippet) : html + Snippet;
-            var updated = Encoding.UTF8.GetBytes(html);
+            var updated = Encoding.UTF8.GetBytes(updatedHtml);
 
             context.Response.Headers.Remove(HeaderNames.ETag);
             context.Response.Headers.Remove(HeaderNames.LastModified);
